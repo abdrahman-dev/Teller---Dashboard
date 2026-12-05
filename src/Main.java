@@ -3,6 +3,7 @@ import javax.swing.SwingUtilities;
 import javax.swing.UIManager;
 
 public class Main {
+    // Applies the FlatLaf theme, ensures the database exists, then opens the login window on the Swing thread.
     public static void main(String[] args) {
         try {
             UIManager.setLookAndFeel(new FlatLightLaf());

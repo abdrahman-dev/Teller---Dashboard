@@ -11,6 +11,7 @@ public class LoginScreen extends JFrame {
     private JTextField usernameField;
     private JPasswordField passwordField;
 
+    // Builds the login form and wires the Login, Create Account, and Enter-key actions.
     public LoginScreen() {
         setTitle("Teller — Login");
         setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
@@ -82,6 +83,7 @@ public class LoginScreen extends JFrame {
         wrapper.add(card);
         add(wrapper, BorderLayout.CENTER);
 
+        // Makes the Enter key submit the form even when focus is inside a text field.
         KeyStroke enter = KeyStroke.getKeyStroke(KeyEvent.VK_ENTER, 0);
         card.getInputMap(JComponent.WHEN_IN_FOCUSED_WINDOW).put(enter, "submitLogin");
         card.getActionMap().put("submitLogin", new AbstractAction() {
@@ -107,6 +109,7 @@ public class LoginScreen extends JFrame {
         setLocationRelativeTo(null);
     }
 
+    // Validates the fields, checks the credentials, and opens the dashboard on success.
     private void login() {
         String username = usernameField.getText().trim();
         String password = new String(passwordField.getPassword());

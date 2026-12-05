@@ -13,6 +13,7 @@ public class TransactionDialog extends JDialog {
     private double amount = 0;
     private String type = "Deposit";
 
+    // Builds a modal dialog that shows the account and current balance and collects a deposit or withdrawal amount.
     public TransactionDialog(JFrame parent, String title, String ownerName, double balance) {
         super(parent, title, true);
         setLocationRelativeTo(parent);
@@ -40,6 +41,7 @@ public class TransactionDialog extends JDialog {
         gbc.gridx = 1;
         gbc.fill = GridBagConstraints.HORIZONTAL;
         gbc.weightx = 1.0;
+        // Colors the shown balance the same way as the dashboard table.
         JLabel balanceLabel = new JLabel(NumberFormat.getCurrencyInstance().format(balance));
         if (balance <= 0) {
             balanceLabel.setForeground(new Color(0xC62828));
@@ -93,6 +95,7 @@ public class TransactionDialog extends JDialog {
 
         getRootPane().setDefaultButton(okButton);
 
+        // Validates the amount, stores the chosen type, and closes only when the input is usable.
         okButton.addActionListener((ActionEvent e) -> {
             String text = amountField.getText().trim();
             if (text.isEmpty()) {

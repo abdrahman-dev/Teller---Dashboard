@@ -7,6 +7,7 @@ import java.text.NumberFormat;
 
 public class TransactionHistoryDialog extends JDialog {
 
+    // Builds a read-only table of the account's transactions, newest first.
     public TransactionHistoryDialog(JFrame parent, int accountId, String ownerName) {
         super(parent, "Teller — Transaction History: " + ownerName, true);
         setLocationRelativeTo(parent);

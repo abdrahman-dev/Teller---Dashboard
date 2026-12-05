@@ -30,6 +30,7 @@ public class MainScreen extends JFrame {
     private JLabel totalBalanceLabel;
     private JLabel below50Label;
 
+    // Builds the dashboard: stats and search on top, account table in the center, action buttons at the bottom.
     public MainScreen() {
         setTitle("Teller — Dashboard");
         setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
@@ -47,6 +48,7 @@ public class MainScreen extends JFrame {
         table.getTableHeader().setFont(table.getTableHeader().getFont().deriveFont(Font.BOLD));
         table.setAutoCreateRowSorter(true);
 
+        // Colors the balance column green, amber for low balances, and red for zero or negative.
         table.getColumnModel().getColumn(3).setCellRenderer(new DefaultTableCellRenderer() {
             private final NumberFormat currency = NumberFormat.getCurrencyInstance();
 
@@ -178,6 +180,7 @@ public class MainScreen extends JFrame {
         refreshAll();
     }
 
+    // Lays out buttons side by side in a centered row with equal spacing.
     private JPanel buttonRow(JButton... buttons) {
         JPanel row = new JPanel(new FlowLayout(FlowLayout.CENTER, 12, 0));
         for (JButton button : buttons) {
@@ -186,6 +189,7 @@ public class MainScreen extends JFrame {
         return row;
     }
 
+    // Adds a small bordered card to the stats row and returns its value label so it can be updated later.
     private JLabel statCard(JPanel statsPanel, String label, String value) {
         JPanel card = new JPanel(new FlowLayout(FlowLayout.CENTER, 6, 4));
         card.setBorder(BorderFactory.createCompoundBorder(
@@ -202,6 +206,7 @@ public class MainScreen extends JFrame {
         return valueLabel;
     }
 
+    // Applies a case-insensitive regex filter to the Owner Name and Account Number columns as the user types.
     private void filter(JTextField searchField) {
         String text = searchField.getText().trim();
         if (text.isEmpty()) {
@@ -211,22 +216,26 @@ public class MainScreen extends JFrame {
         }
     }
 
+    // Reloads the table and recalculates the stat cards after any data change.
     private void refreshAll() {
         loadAccounts();
         updateStats();
     }
 
+    // Reloads table rows from the database; the sorter is detached while rows change so it can be restored cleanly.
     private void loadAccounts() {
+        List<Object[]> accounts = DBHelper.getAllAccounts();
         TableRowSorter<DefaultTableModel> currentSorter = sorter;
+        table.clearSelection();
         table.setRowSorter(null);
         tableModel.setRowCount(0);
-        List<Object[]> accounts = DBHelper.getAllAccounts();
+        table.setRowSorter(currentSorter);
         for (Object[] row : accounts) {
             tableModel.addRow(row);
         }
-        table.setRowSorter(currentSorter);
     }
 
+    // Copies the latest account statistics from DBHelper into the three stat cards.
     private void updateStats() {
         Object[] stats = DBHelper.getStats();
         int totalAccounts = (int) stats[0];
@@ -247,6 +256,7 @@ public class MainScreen extends JFrame {
         button.setForeground(color);
     }
 
+    // Prompts for owner name, starting balance, and type, validates them, then saves a new account.
     private void addAccount() {
         JTextField nameField = new JTextField(15);
         JTextField balanceField = new JTextField(10);
@@ -300,6 +310,7 @@ public class MainScreen extends JFrame {
         }
     }
 
+    // Asks for confirmation, then deletes the account selected in the table.
     private void deleteAccount() {
         int row = table.getSelectedRow();
         if (row < 0) {
@@ -322,6 +333,7 @@ public class MainScreen extends JFrame {
         }
     }
 
+    // Opens the deposit/withdraw dialog for the selected account and applies the result through DBHelper.
     private void openTransactionDialog(String type) {
         int row = table.getSelectedRow();
         if (row < 0) {
@@ -365,6 +377,7 @@ public class MainScreen extends JFrame {
         }
     }
 
+    // Shows a read-only transaction history dialog for the selected account.
     private void viewHistory() {
         int row = table.getSelectedRow();
         if (row < 0) {
@@ -377,6 +390,7 @@ public class MainScreen extends JFrame {
         refreshAll();
     }
 
+    // Confirms with the user, then reverses the most recent transaction on the selected account.
     private void undoLastTransaction() {
         int row = table.getSelectedRow();
         if (row < 0) {
@@ -398,6 +412,7 @@ public class MainScreen extends JFrame {
         }
     }
 
+    // Confirms with the user, then applies 2% interest to all SAVINGS accounts.
     private void applyInterest() {
         int confirm = JOptionPane.showConfirmDialog(this,
                 "Apply 2% interest to all SAVINGS accounts?",
@@ -413,6 +428,7 @@ public class MainScreen extends JFrame {
         }
     }
 
+    // Writes the currently visible table rows to a CSV file chosen by the user.
     private void exportCSV() {
         JFileChooser chooser = new JFileChooser();
         chooser.setDialogTitle("Export to CSV");
@@ -426,11 +442,12 @@ public class MainScreen extends JFrame {
             writer.write("ID,Owner Name,Account Number,Balance,Type\n");
             int rowCount = table.getRowCount();
             for (int i = 0; i < rowCount; i++) {
-                writer.write(tableModel.getValueAt(table.convertRowIndexToModel(i), 0) + ",");
-                writer.write(tableModel.getValueAt(table.convertRowIndexToModel(i), 1) + ",");
-                writer.write(tableModel.getValueAt(table.convertRowIndexToModel(i), 2) + ",");
-                writer.write(tableModel.getValueAt(table.convertRowIndexToModel(i), 3) + ",");
-                writer.write(tableModel.getValueAt(table.convertRowIndexToModel(i), 4) + "\n");
+                int modelRow = table.convertRowIndexToModel(i);
+                writer.write(tableModel.getValueAt(modelRow, 0) + ",");
+                writer.write(tableModel.getValueAt(modelRow, 1) + ",");
+                writer.write(tableModel.getValueAt(modelRow, 2) + ",");
+                writer.write(tableModel.getValueAt(modelRow, 3) + ",");
+                writer.write(tableModel.getValueAt(modelRow, 4) + "\n");
             }
             JOptionPane.showMessageDialog(this, "Exported to " + file.getName(), "Success", JOptionPane.INFORMATION_MESSAGE);
         } catch (IOException ex) {

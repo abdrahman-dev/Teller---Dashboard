@@ -20,6 +20,7 @@ public class DBHelper {
         return DriverManager.getConnection(DB_URL);
     }
 
+    // Converts the plain password into a SHA-256 hex string before it is stored or compared.
     private static String hashPassword(String password) {
         try {
             MessageDigest md = MessageDigest.getInstance("SHA-256");
@@ -34,6 +35,7 @@ public class DBHelper {
         }
     }
 
+    // Creates the three tables if they are missing, then seeds a default admin and demo accounts on first run.
     public static void initDatabase() {
         try (Connection conn = getConnection(); Statement stmt = conn.createStatement()) {
             stmt.execute("CREATE TABLE IF NOT EXISTS users (" +
@@ -78,6 +80,7 @@ public class DBHelper {
         }
     }
 
+    // Inserts the starter accounts and one matching deposit transaction for each so the dashboard is not empty.
     private static void seedDemoData(Connection conn) throws SQLException {
         String[][] demo = {
             {"Sarah Chen", "ACC-10024", "5240.00", "SAVINGS"},
@@ -124,6 +127,7 @@ public class DBHelper {
         }
     }
 
+    // Returns true only when a user row matches both the username and the hash of the given password.
     public static boolean authenticate(String username, String password) {
         if (username == null || username.isEmpty() || password == null || password.isEmpty()) {
             return false;
@@ -142,6 +146,7 @@ public class DBHelper {
         }
     }
 
+    // Adds a new ADMIN user after rejecting blanks and duplicate usernames; the password is stored hashed.
     public static boolean registerUser(String username, String password) {
         if (username == null || username.isEmpty() || password == null || password.isEmpty()) {
             return false;
@@ -162,6 +167,7 @@ public class DBHelper {
         }
     }
 
+    // Checks the users table for an exact username match, used to keep usernames unique.
     private static boolean usernameExists(String username) {
         try (Connection conn = getConnection();
              PreparedStatement ps = conn.prepareStatement(
@@ -176,6 +182,7 @@ public class DBHelper {
         }
     }
 
+    // Loads every account ordered by id; each row is {id, owner_name, account_number, balance, account_type}.
     public static List<Object[]> getAllAccounts() {
         List<Object[]> accounts = new ArrayList<>();
         try (Connection conn = getConnection();
@@ -197,6 +204,7 @@ public class DBHelper {
         return accounts;
     }
 
+    // Inserts one new account row; owner name and account number must not be blank.
     public static boolean addAccount(String ownerName, String accountNumber, double balance, String accountType) {
         if (ownerName == null || ownerName.isEmpty() || accountNumber == null || accountNumber.isEmpty()) {
             return false;
@@ -215,6 +223,7 @@ public class DBHelper {
         }
     }
 
+    // Deletes the account row with the given id and reports whether a row was removed.
     public static boolean deleteAccount(int id) {
         try (Connection conn = getConnection();
              PreparedStatement ps = conn.prepareStatement("DELETE FROM accounts WHERE id = ?")) {
@@ -226,6 +235,7 @@ public class DBHelper {
         }
     }
 
+    // Adds the amount to the balance and logs a Deposit row in one transaction, so both changes succeed or fail together.
     public static boolean deposit(int id, double amount) {
         if (amount <= 0) {
             return false;
@@ -253,6 +263,7 @@ public class DBHelper {
         }
     }
 
+    // Subtracts the amount only when the balance is high enough; rolls back and returns false otherwise.
     public static boolean withdraw(int id, double amount) {
         if (amount <= 0) {
             return false;
@@ -285,6 +296,7 @@ public class DBHelper {
         }
     }
 
+    // Returns {account count, total balance, number of accounts below $50} in a single query for the stat cards.
     public static Object[] getStats() {
         int totalAccounts = 0;
         double totalBalance = 0;
@@ -304,6 +316,7 @@ public class DBHelper {
         return new Object[]{totalAccounts, totalBalance, below50};
     }
 
+    // Loads one account's history newest first; each row is {type, amount, timestamp}.
     public static List<Object[]> getTransactions(int accountId) {
         List<Object[]> transactions = new ArrayList<>();
         try (Connection conn = getConnection();
@@ -325,6 +338,7 @@ public class DBHelper {
         return transactions;
     }
 
+    // Adds 2% of the current balance to every SAVINGS account and logs an Interest transaction for each.
     public static boolean applyInterest() {
         try (Connection conn = getConnection()) {
             conn.setAutoCommit(false);
@@ -362,6 +376,7 @@ public class DBHelper {
         }
     }
 
+    // Reverses the newest Deposit or Withdraw on an account and records the matching Undo transaction.
     public static boolean undoLastTransaction(int accountId) {
         try (Connection conn = getConnection()) {
             conn.setAutoCommit(false);

@@ -10,6 +10,7 @@ public class RegisterScreen extends JFrame {
     private JPasswordField passwordField;
     private JPasswordField confirmField;
 
+    // Builds the registration form with username, password, and confirmation fields.
     public RegisterScreen() {
         setTitle("Teller — Create Account");
         setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);
@@ -104,6 +105,7 @@ public class RegisterScreen extends JFrame {
         setLocationRelativeTo(null);
     }
 
+    // Checks that all fields are filled and the passwords match, then creates the user and shows inline feedback.
     private void register(JLabel resultLabel) {
         String username = usernameField.getText().trim();
         String password = new String(passwordField.getPassword());
