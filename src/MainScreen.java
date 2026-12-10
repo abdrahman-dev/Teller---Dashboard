@@ -206,13 +206,14 @@ public class MainScreen extends JFrame {
         return valueLabel;
     }
 
-    // Applies a case-insensitive regex filter to the Owner Name and Account Number columns as the user types.
+    // Applies a case-insensitive literal filter to the Owner Name and Account Number columns as the user types.
+    // Pattern.quote keeps characters like "." or "(" from being treated as regex syntax.
     private void filter(JTextField searchField) {
         String text = searchField.getText().trim();
         if (text.isEmpty()) {
             sorter.setRowFilter(null);
         } else {
-            sorter.setRowFilter(RowFilter.regexFilter("(?i)" + text, 1, 2));
+            sorter.setRowFilter(RowFilter.regexFilter("(?i)" + java.util.regex.Pattern.quote(text), 1, 2));
         }
     }
 
@@ -291,8 +292,8 @@ public class MainScreen extends JFrame {
 
         try {
             double balance = Double.parseDouble(balanceStr);
-            if (balance < 0) {
-                JOptionPane.showMessageDialog(this, "Initial balance cannot be negative.", "Invalid Balance", JOptionPane.ERROR_MESSAGE);
+            if (!Double.isFinite(balance) || balance < 0) {
+                JOptionPane.showMessageDialog(this, "Initial balance must be zero or a positive number.", "Invalid Balance", JOptionPane.ERROR_MESSAGE);
                 return;
             }
             String accountNumber = "ACC" + System.currentTimeMillis();
@@ -344,7 +345,7 @@ public class MainScreen extends JFrame {
         String ownerName = (String) tableModel.getValueAt(table.convertRowIndexToModel(row), 1);
         double balance = (double) tableModel.getValueAt(table.convertRowIndexToModel(row), 3);
 
-        TransactionDialog dialog = new TransactionDialog(this, "Teller — " + type + " Account", ownerName, balance);
+        TransactionDialog dialog = new TransactionDialog(this, type, ownerName, balance);
         dialog.setVisible(true);
 
         if (dialog.isConfirmed()) {
@@ -438,20 +439,25 @@ public class MainScreen extends JFrame {
             return;
         }
         File file = chooser.getSelectedFile();
-        try (FileWriter writer = new FileWriter(file)) {
+        try (FileWriter writer = new FileWriter(file, java.nio.charset.StandardCharsets.UTF_8)) {
             writer.write("ID,Owner Name,Account Number,Balance,Type\n");
             int rowCount = table.getRowCount();
             for (int i = 0; i < rowCount; i++) {
                 int modelRow = table.convertRowIndexToModel(i);
-                writer.write(tableModel.getValueAt(modelRow, 0) + ",");
-                writer.write(tableModel.getValueAt(modelRow, 1) + ",");
-                writer.write(tableModel.getValueAt(modelRow, 2) + ",");
-                writer.write(tableModel.getValueAt(modelRow, 3) + ",");
-                writer.write(tableModel.getValueAt(modelRow, 4) + "\n");
+                writer.write(csvField(tableModel.getValueAt(modelRow, 0)) + ",");
+                writer.write(csvField(tableModel.getValueAt(modelRow, 1)) + ",");
+                writer.write(csvField(tableModel.getValueAt(modelRow, 2)) + ",");
+                writer.write(csvField(tableModel.getValueAt(modelRow, 3)) + ",");
+                writer.write(csvField(tableModel.getValueAt(modelRow, 4)) + "\n");
             }
             JOptionPane.showMessageDialog(this, "Exported to " + file.getName(), "Success", JOptionPane.INFORMATION_MESSAGE);
         } catch (IOException ex) {
             JOptionPane.showMessageDialog(this, "Export failed.", "Error", JOptionPane.ERROR_MESSAGE);
         }
+    }
+
+    // Quotes a CSV field so commas or quotes inside a name cannot break the file layout.
+    private static String csvField(Object value) {
+        return "\"" + String.valueOf(value).replace("\"", "\"\"") + "\"";
     }
 }

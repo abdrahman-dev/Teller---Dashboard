@@ -92,10 +92,15 @@ public class RegisterScreen extends JFrame {
         add(wrapper, BorderLayout.CENTER);
 
         registerButton.addActionListener((ActionEvent e) -> register(resultLabel));
-        backButton.addActionListener((ActionEvent e) -> {
-            dispose();
-            LoginScreen loginScreen = new LoginScreen();
-            loginScreen.setVisible(true);
+        getRootPane().setDefaultButton(registerButton);
+        backButton.addActionListener((ActionEvent e) -> dispose());
+        // Closing this window with the X returns to the login screen instead of leaving the app invisible.
+        addWindowListener(new java.awt.event.WindowAdapter() {
+            @Override
+            public void windowClosed(java.awt.event.WindowEvent e) {
+                LoginScreen loginScreen = new LoginScreen();
+                loginScreen.setVisible(true);
+            }
         });
 
         usernameField.requestFocusInWindow();

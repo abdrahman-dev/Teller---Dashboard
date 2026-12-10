@@ -10,7 +10,7 @@ A Java Swing desktop application for managing bank-style customer accounts. Buil
 - **Search** — Live filter by owner name or account number (case-insensitive).
 - **Sort** — Click a column header to sort the accounts table.
 - **Add Account** — Owner name, opening balance, and account type (SAVINGS or CHECKING). The account number is generated automatically.
-- **Delete Account** — Remove an account after a confirmation dialog.
+- **Delete Account** — Remove an account and its transaction history after a confirmation dialog.
 - **Deposit** — Add funds to an account. Every deposit is written to the `transactions` table.
 - **Withdraw** — Subtract funds. Rejected if the amount is not positive or is greater than the current balance.
 - **Transaction History** — Separate window showing one account's transactions, newest first, with type, amount, and date/time.
@@ -121,7 +121,7 @@ The SQLite file `accounts.db` is created automatically in the working directory 
 | amount | DOUBLE | Not null |
 | timestamp | TEXT | Date and time as yyyy-MM-dd HH:mm:ss |
 
-`transactions.account_id` refers to `accounts.id`, so one account can have many transactions. The link is handled in the application code; no FOREIGN KEY constraint is declared. The `users` table only holds admin logins, and accounts are not tied to a user row.
+`transactions.account_id` refers to `accounts.id`, so one account can have many transactions. The link is handled in the application code; no FOREIGN KEY constraint is declared. Deleting an account also deletes its transactions in the same database transaction, and any leftover rows are cleaned on startup. The `users` table only holds admin logins, and accounts are not tied to a user row.
 
 ## Notes
 

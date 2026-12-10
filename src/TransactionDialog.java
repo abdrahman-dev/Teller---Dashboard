@@ -11,11 +11,13 @@ public class TransactionDialog extends JDialog {
 
     private boolean confirmed = false;
     private double amount = 0;
-    private String type = "Deposit";
+    private final String type;
 
     // Builds a modal dialog that shows the account and current balance and collects a deposit or withdrawal amount.
-    public TransactionDialog(JFrame parent, String title, String ownerName, double balance) {
-        super(parent, title, true);
+    // The type is fixed by the button that opened the dialog, so the two can never disagree.
+    public TransactionDialog(JFrame parent, String type, String ownerName, double balance) {
+        super(parent, "Teller — " + type, true);
+        this.type = type;
         setLocationRelativeTo(parent);
         setLayout(new BorderLayout(10, 10));
         getRootPane().setBorder(BorderFactory.createEmptyBorder(20, 25, 20, 25));
@@ -60,8 +62,7 @@ public class TransactionDialog extends JDialog {
         gbc.gridx = 1;
         gbc.fill = GridBagConstraints.HORIZONTAL;
         gbc.weightx = 1.0;
-        JComboBox<String> typeCombo = new JComboBox<>(new String[]{"Deposit", "Withdraw"});
-        infoPanel.add(typeCombo, gbc);
+        infoPanel.add(new JLabel(type), gbc);
 
         JPanel amountPanel = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
         amountPanel.setBorder(new EmptyBorder(16, 0, 16, 0));
@@ -107,15 +108,14 @@ public class TransactionDialog extends JDialog {
             }
             try {
                 double amt = Double.parseDouble(text);
-                if (amt <= 0) {
+                if (!Double.isFinite(amt) || amt <= 0) {
                     JOptionPane.showMessageDialog(this,
-                            "Amount must be positive.",
+                            "Amount must be a positive number.",
                             "Invalid Amount", JOptionPane.ERROR_MESSAGE);
                     amountField.requestFocusInWindow();
                     return;
                 }
                 amount = amt;
-                type = (String) typeCombo.getSelectedItem();
                 confirmed = true;
                 dispose();
             } catch (NumberFormatException ex) {

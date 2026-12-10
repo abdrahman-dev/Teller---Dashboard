@@ -6,6 +6,7 @@ import java.sql.SQLException;
 import java.sql.Statement;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
+import java.nio.charset.StandardCharsets;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Date;
@@ -20,11 +21,16 @@ public class DBHelper {
         return DriverManager.getConnection(DB_URL);
     }
 
+    // Keeps money values at two decimal places before they are written to SQLite.
+    private static double roundMoney(double value) {
+        return Math.round(value * 100.0) / 100.0;
+    }
+
     // Converts the plain password into a SHA-256 hex string before it is stored or compared.
     private static String hashPassword(String password) {
         try {
             MessageDigest md = MessageDigest.getInstance("SHA-256");
-            byte[] hash = md.digest(password.getBytes());
+            byte[] hash = md.digest(password.getBytes(StandardCharsets.UTF_8));
             StringBuilder sb = new StringBuilder();
             for (byte b : hash) {
                 sb.append(String.format("%02x", b));
@@ -55,6 +61,10 @@ public class DBHelper {
                     "type VARCHAR(20) NOT NULL, " +
                     "amount DOUBLE NOT NULL, " +
                     "timestamp TEXT NOT NULL)");
+            // Keeps the transaction history query fast as the table grows.
+            stmt.execute("CREATE INDEX IF NOT EXISTS idx_transactions_account_id ON transactions(account_id)");
+            // Clears history rows whose account is gone, so old databases stay consistent after a delete.
+            stmt.execute("DELETE FROM transactions WHERE account_id NOT IN (SELECT id FROM accounts)");
 
             try (PreparedStatement ps = conn.prepareStatement("SELECT COUNT(*) FROM users");
                  ResultSet rs = ps.executeQuery()) {
@@ -76,7 +86,7 @@ public class DBHelper {
                 }
             }
         } catch (SQLException e) {
-            e.printStackTrace();
+            throw new RuntimeException("Could not initialise the database", e);
         }
     }
 
@@ -148,7 +158,11 @@ public class DBHelper {
 
     // Adds a new ADMIN user after rejecting blanks and duplicate usernames; the password is stored hashed.
     public static boolean registerUser(String username, String password) {
-        if (username == null || username.isEmpty() || password == null || password.isEmpty()) {
+        if (username == null || password == null) {
+            return false;
+        }
+        username = username.trim();
+        if (username.isEmpty() || password.isEmpty()) {
             return false;
         }
         if (usernameExists(username)) {
@@ -206,9 +220,16 @@ public class DBHelper {
 
     // Inserts one new account row; owner name and account number must not be blank.
     public static boolean addAccount(String ownerName, String accountNumber, double balance, String accountType) {
-        if (ownerName == null || ownerName.isEmpty() || accountNumber == null || accountNumber.isEmpty()) {
+        if (ownerName == null || ownerName.trim().isEmpty()
+                || accountNumber == null || accountNumber.trim().isEmpty()) {
             return false;
         }
+        if (!Double.isFinite(balance) || balance < 0) {
+            return false;
+        }
+        ownerName = ownerName.trim();
+        accountNumber = accountNumber.trim();
+        balance = roundMoney(balance);
         try (Connection conn = getConnection();
              PreparedStatement ps = conn.prepareStatement(
                      "INSERT INTO accounts (owner_name, account_number, balance, account_type) VALUES (?, ?, ?, ?)")) {
@@ -223,12 +244,26 @@ public class DBHelper {
         }
     }
 
-    // Deletes the account row with the given id and reports whether a row was removed.
+    // Deletes the account and its transaction history together, so no orphan rows are left behind.
     public static boolean deleteAccount(int id) {
-        try (Connection conn = getConnection();
-             PreparedStatement ps = conn.prepareStatement("DELETE FROM accounts WHERE id = ?")) {
-            ps.setInt(1, id);
-            return ps.executeUpdate() > 0;
+        try (Connection conn = getConnection()) {
+            conn.setAutoCommit(false);
+            try (PreparedStatement ps = conn.prepareStatement(
+                    "DELETE FROM transactions WHERE account_id = ?")) {
+                ps.setInt(1, id);
+                ps.executeUpdate();
+            }
+            int deleted;
+            try (PreparedStatement ps = conn.prepareStatement("DELETE FROM accounts WHERE id = ?")) {
+                ps.setInt(1, id);
+                deleted = ps.executeUpdate();
+            }
+            if (deleted == 0) {
+                conn.rollback();
+                return false;
+            }
+            conn.commit();
+            return true;
         } catch (SQLException e) {
             e.printStackTrace();
             return false;
@@ -237,16 +272,25 @@ public class DBHelper {
 
     // Adds the amount to the balance and logs a Deposit row in one transaction, so both changes succeed or fail together.
     public static boolean deposit(int id, double amount) {
+        if (!Double.isFinite(amount)) {
+            return false;
+        }
+        amount = roundMoney(amount);
         if (amount <= 0) {
             return false;
         }
         try (Connection conn = getConnection()) {
             conn.setAutoCommit(false);
+            int updated;
             try (PreparedStatement ps = conn.prepareStatement(
-                    "UPDATE accounts SET balance = balance + ? WHERE id = ?")) {
+                    "UPDATE accounts SET balance = ROUND(balance + ?, 2) WHERE id = ?")) {
                 ps.setDouble(1, amount);
                 ps.setInt(2, id);
-                ps.executeUpdate();
+                updated = ps.executeUpdate();
+            }
+            if (updated == 0) {
+                conn.rollback();
+                return false;
             }
             try (PreparedStatement ps = conn.prepareStatement(
                     "INSERT INTO transactions (account_id, type, amount, timestamp) VALUES (?, 'Deposit', ?, ?)")) {
@@ -265,13 +309,17 @@ public class DBHelper {
 
     // Subtracts the amount only when the balance is high enough; rolls back and returns false otherwise.
     public static boolean withdraw(int id, double amount) {
+        if (!Double.isFinite(amount)) {
+            return false;
+        }
+        amount = roundMoney(amount);
         if (amount <= 0) {
             return false;
         }
         try (Connection conn = getConnection()) {
             conn.setAutoCommit(false);
             try (PreparedStatement ps = conn.prepareStatement(
-                    "UPDATE accounts SET balance = balance - ? WHERE id = ? AND balance >= ?")) {
+                    "UPDATE accounts SET balance = ROUND(balance - ?, 2) WHERE id = ? AND balance >= ?")) {
                 ps.setDouble(1, amount);
                 ps.setInt(2, id);
                 ps.setDouble(3, amount);
@@ -348,8 +396,11 @@ public class DBHelper {
                     while (rs.next()) {
                         int id = rs.getInt("id");
                         double balance = rs.getDouble("balance");
-                        double interest = balance * 0.02;
-                        double newBalance = balance + interest;
+                        double interest = roundMoney(balance * 0.02);
+                        if (interest <= 0) {
+                            continue;
+                        }
+                        double newBalance = roundMoney(balance + interest);
 
                         try (PreparedStatement up = conn.prepareStatement(
                                 "UPDATE accounts SET balance = ? WHERE id = ?")) {
@@ -406,7 +457,7 @@ public class DBHelper {
                     }
 
                     try (PreparedStatement up = conn.prepareStatement(
-                            "UPDATE accounts SET balance = balance + ? WHERE id = ?")) {
+                            "UPDATE accounts SET balance = ROUND(balance + ?, 2) WHERE id = ?")) {
                         up.setDouble(1, adjustment);
                         up.setInt(2, accountId);
                         up.executeUpdate();
